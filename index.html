@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VITORA | Timeless Elegance</title>
+<meta name="description" content="VITORA — فروشگاه ساعت‌های لوکس با طراحی بی‌زمان.">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
@@ -11,55 +12,30 @@
 <body>
 <div class="app">
   <aside class="sidebar">
-    <div class="side-logo"><img src="assets/vitora-mark.png" alt="VITORA"><span>VITORA</span></div>
+    <a class="side-logo" href="#/"><img src="assets/vitora-mark.png" alt=""><img class="wm" src="assets/vitora-wordmark.png" alt="VITORA"></a>
     <nav class="side-nav">
-      <a class="active" href="#home"><i>⌂</i>خانه</a>
-      <a href="#shop"><i>▦</i>فروشگاه</a>
-      <a href="#categories"><i>▤</i>دسته‌بندی‌ها</a>
-      <a href="#favorites"><i>♡</i>علاقه‌مندی‌ها</a>
-      <a href="#cart"><i>🛒︎</i>سبد خرید</a>
-      <a href="#profile"><i>◯</i>حساب کاربری</a>
+      <a href="#/" data-nav="home"><i data-icon="home"></i>خانه</a>
+      <a href="#/shop" data-nav="shop"><i data-icon="grid"></i>فروشگاه</a>
+      <a href="#/shop" data-nav="categories"><i data-icon="layers"></i>دسته‌بندی‌ها</a>
+      <a href="#/favorites" data-nav="favorites"><i data-icon="heart"></i>علاقه‌مندی‌ها</a>
+      <a href="#/cart" data-nav="cart"><i data-icon="cart"></i>سبد خرید <b class="badge-cart" hidden></b></a>
+      <a href="#/profile" data-nav="profile"><i data-icon="user"></i>حساب کاربری</a>
     </nav>
   </aside>
 
   <main class="main">
     <header class="topbar">
-      <nav class="top-links"><a href="#discover">کشف کنید</a><a href="#brands">برندها</a><a href="#offers">تخفیف‌ها</a><a href="#about">درباره ما</a></nav>
-      <div class="search"><span>⌕</span><input type="search" placeholder="جستجوی ساعت..."></div>
-      <div class="icons"><a href="#favorites">♡</a><a href="#cart" class="cart">🛒︎<b>2</b></a></div>
+      <button class="menu-btn" id="menuBtn" aria-label="منو"><i data-icon="menu"></i></button>
+      <a class="mobile-logo" href="#/"><img src="assets/vitora-wordmark.png" alt="VITORA"></a>
+      <nav class="top-links"><a href="#/shop">کشف کنید</a><a href="#/shop">برندها</a><a href="#/shop">تخفیف‌ها</a><a href="#/">درباره ما</a></nav>
+      <form class="search" id="searchForm" role="search"><i data-icon="search"></i><input name="q" type="search" placeholder="جستجوی ساعت..." aria-label="جستجوی ساعت"></form>
+      <div class="icons">
+        <a class="ico-btn" href="#/favorites" aria-label="علاقه‌مندی‌ها"><i data-icon="heart"></i></a>
+        <a class="ico-btn cart-ic" href="#/cart" aria-label="سبد خرید"><i data-icon="cart"></i><b class="badge-cart" hidden></b></a>
+      </div>
     </header>
 
-    <section class="hero">
-      <div class="hero-text">
-        <p class="eyebrow">ساعت‌های لوکس</p>
-        <h1>زیبایی<br>بی‌زمان</h1>
-        <p class="lead">بیشتر از یک ساعت...<br>یک بیانیه است.</p>
-        <a class="btn-light" href="#shop">مشاهده فروشگاه ←</a>
-        <div class="dots"><span class="on"></span><span></span><span></span></div>
-      </div>
-      <img class="hero-watch" src="assets/watch-rolex-detail.jpg" alt="ساعت VITORA">
-    </section>
-
-    <section class="perks">
-      <div><b>ارسال رایگان</b><small>برای سفارش‌های بالای ۱۰۰ دلار</small></div>
-      <div><b>۲ سال ضمانت</b><small>تضمین اصالت کالا</small></div>
-      <div><b>پشتیبانی ۲۴/۷</b><small>همیشه در کنار شما</small></div>
-    </section>
-
-    <section id="shop" class="products">
-      <div class="sec-head"><h2>محصولات پرطرفدار</h2><a href="#shop">مشاهده همه ←</a></div>
-      <div class="cards">
-        <article class="card"><span class="badge">۱۵٪-</span><button class="fav">♡</button><img src="assets/watch-rolex-card.jpg" alt="Rolex Datejust 41"><div class="meta"><h3>Rolex Datejust 41</h3><p><b>۱۲,۵۰۰</b> <s>۱۴,۸۰۰</s></p></div><button class="add">🛒︎</button></article>
-        <article class="card"><button class="fav">♡</button><img src="assets/watch-omega-card.jpg" alt="Omega Speedmaster"><div class="meta"><h3>Omega Speedmaster</h3><p><b>۱۱,۲۰۰</b></p></div><button class="add">🛒︎</button></article>
-        <article class="card"><button class="fav">♡</button><img src="assets/watch-cartier-card.jpg" alt="Cartier Santos"><div class="meta"><h3>Cartier Santos</h3><p><b>۹,۸۰۰</b></p></div><button class="add">🛒︎</button></article>
-        <article class="card"><button class="fav">♡</button><img src="assets/watch-seiko-card.jpg" alt="Seiko Prospex"><div class="meta"><h3>Seiko Prospex</h3><p><b>۱,۲۰۰</b></p></div><button class="add">🛒︎</button></article>
-      </div>
-    </section>
-
-    <section id="offers" class="exclusive">
-      <img src="assets/watch-exclusive-m.jpg" alt="">
-      <div><p>مجموعه‌ی ویژه</p><h2>لوکس،<br>بازتعریف‌شده</h2><a class="btn-light" href="#shop">کشف مجموعه ←</a></div>
-    </section>
+    <div id="view"></div>
 
     <footer class="footer">
       <img src="assets/vitora-tagline.png" alt="VITORA — Timeless Elegance">
@@ -67,6 +43,15 @@
     </footer>
   </main>
 </div>
+
+<nav class="bottom-nav" aria-label="منوی اصلی">
+  <a href="#/" data-nav="home"><i data-icon="home"></i><span>خانه</span></a>
+  <a href="#/shop" data-nav="shop"><i data-icon="grid"></i><span>فروشگاه</span></a>
+  <a href="#/favorites" data-nav="favorites"><i data-icon="heart"></i><span>علاقه‌مندی</span></a>
+  <a href="#/profile" data-nav="profile"><i data-icon="user"></i><span>حساب</span></a>
+</nav>
+
+<script src="config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
