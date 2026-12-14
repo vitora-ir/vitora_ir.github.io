@@ -60,7 +60,8 @@ async function loadProducts() {
   PRODUCTS = data.map((r) => ({
     id: r.id, name: r.name, brand: r.brand, price: Number(r.price),
     old: r.old_price ? Number(r.old_price) : undefined,
-    badge: r.badge || undefined, img: r.img, big: r.big || r.img, desc: r.description || ''
+    badge: r.badge || undefined, img: r.img, big: r.big || r.img, desc: r.description || '',
+    colors: r.colors || [], stock: r.stock ?? 0
   }));
   MAX_PRICE = Math.max(...PRODUCTS.map((p) => p.price));
   if (shopF.max > MAX_PRICE || !shopF.max) shopF.max = MAX_PRICE;
@@ -75,12 +76,13 @@ async function getRole() {
 // ---------- views ----------
 function card(p) {
   const on = favs.includes(p.id);
+  const out = p.stock !== undefined && p.stock <= 0;
   return `<article class="card">
-    ${p.badge ? `<span class="badge">${esc(p.badge)}</span>` : ''}
+    ${out ? '<span class="badge out">ناموجود</span>' : p.badge ? `<span class="badge">${esc(p.badge)}</span>` : ''}
     <button class="fav${on ? ' on' : ''}" data-fav="${p.id}" aria-label="علاقه‌مندی">${ic('heart')}</button>
     <a href="#/product/${p.id}"><img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy"></a>
     <div class="meta"><h3>${esc(p.name)}</h3><p class="price"><b>${fa(p.price)}</b> <small>تومان</small>${p.old ? ` <s>${fa(p.old)}</s>` : ''}</p></div>
-    <button class="add" data-add="${p.id}" aria-label="افزودن به سبد">${ic('cart')}</button>
+    <button class="add" data-add="${p.id}" aria-label="افزودن به سبد" ${out ? 'disabled' : ''}>${ic('cart')}</button>
   </article>`;
 }
 
@@ -169,6 +171,7 @@ function product(id) {
   const p = byId(id);
   if (!p) return `<section class="empty-box"><h2>این ساعت پیدا نشد</h2><a class="btn-light" href="#/shop">بازگشت به فروشگاه</a></section>`;
   const on = favs.includes(p.id);
+  const out = p.stock !== undefined && p.stock <= 0;
   return `<section class="pdp">
     <nav class="crumbs"><a href="#/">خانه</a> / <a href="#/shop">${esc(p.brand)}</a> / <span>${esc(p.name)}</span></nav>
     <div class="pdp-grid">
@@ -176,9 +179,11 @@ function product(id) {
       <div class="pdp-info">
         <h1>${esc(p.name)}</h1>
         <p class="muted">${esc(p.desc)}</p>
+        ${p.colors && p.colors.length ? `<p class="small"><b>رنگ‌ها:</b> ${p.colors.map(esc).join('، ')}</p>` : ''}
+        ${out ? '<p class="small" style="color:#fca5a5">ناموجود</p>' : ''}
         <p class="pdp-price"><b>${fa(p.price)}</b> تومان${p.old ? ` <s>${fa(p.old)}</s><span class="badge inline">${esc(p.badge)}</span>` : ''}</p>
         <div class="buy">
-          <button class="btn-light" data-add="${p.id}">${ic('cart')} افزودن به سبد</button>
+          <button class="btn-light" data-add="${p.id}" ${out ? 'disabled' : ''}>${ic('cart')} افزودن به سبد</button>
           <button class="fav-big${on ? ' on' : ''}" data-fav="${p.id}" aria-label="علاقه‌مندی">${ic('heart')}</button>
         </div>
         <ul class="assure">
@@ -354,6 +359,109 @@ async function renderAccount() {
 const STATUSES = { pending: 'در انتظار پرداخت', paid: 'پرداخت‌شده', shipped: 'ارسال‌شده', cancelled: 'لغوشده' };
 const statusLabel = (s) => STATUSES[s] || s;
 
+const BUCKET = 'product-images';
+let adminEdit = null; // null: فرم بسته؛ 'new' یا شناسه‌ی محصولی که ویرایش می‌شود
+let adminMsg = ''; // پیام بعد از عملیات، بعد از بازسازی پنل نشان داده می‌شود
+
+function productForm(p) {
+  const isNew = !p;
+  const v = p || { id: '', name: '', brand: '', price: '', old_price: '', badge: '', description: '', colors: [], stock: 10, sort: 0, active: true };
+  return `<form id="productForm" class="form prod-form" data-new="${isNew ? 1 : 0}" data-id="${esc(v.id)}" novalidate>
+    <h3>${isNew ? 'محصول جدید' : 'ویرایش: ' + esc(v.name)}</h3>
+    <label>شناسه (انگلیسی و بدون فاصله، مثل rolex-submariner)<input name="id" value="${esc(v.id)}" ${isNew ? '' : 'readonly'} style="direction:ltr;text-align:left"></label>
+    <label>نام محصول<input name="name" value="${esc(v.name)}" required></label>
+    <label>برند<input name="brand" value="${esc(v.brand)}" required></label>
+    <label>قیمت (تومان)<input name="price" inputmode="numeric" value="${esc(v.price)}" required></label>
+    <label>قیمت قبل از تخفیف (اختیاری)<input name="old_price" inputmode="numeric" value="${esc(v.old_price ?? '')}"></label>
+    <label>نشان تخفیف (اختیاری، مثل ۱۵٪-)<input name="badge" value="${esc(v.badge || '')}"></label>
+    <label>رنگ‌ها (با ویرگول جدا کنید)<input name="colors" value="${esc((v.colors || []).join('، '))}"></label>
+    <label>موجودی (تعداد؛ صفر یعنی ناموجود)<input name="stock" inputmode="numeric" value="${esc(v.stock)}" required></label>
+    <label>ترتیب نمایش (عدد کوچک‌تر بالاتر است)<input name="sort" inputmode="numeric" value="${esc(v.sort)}"></label>
+    <label>توضیحات<textarea name="description" rows="4">${esc(v.description || '')}</textarea></label>
+    <label>تصویر کارت ${isNew ? '' : '(برای تغییر، فایل جدید انتخاب کنید)'}<input name="imgFile" type="file" accept="image/*"></label>
+    <label>تصویر جزئیات (اختیاری)<input name="bigFile" type="file" accept="image/*"></label>
+    <label class="chk"><input type="checkbox" name="active"${v.active ? ' checked' : ''}> نمایش در فروشگاه</label>
+    <p id="prodMsg" class="msg" role="alert"></p>
+    <div class="buy"><button class="btn-light" type="submit">ذخیره</button><button type="button" class="btn-dark" id="cancelProduct">انصراف</button></div>
+  </form>`;
+}
+
+function productRow(r) {
+  return `<tr>
+    <td>${r.img ? `<img class="thumb" src="${esc(r.img)}" alt="">` : ''}</td>
+    <td>${esc(r.name)}<br><small class="muted">${esc(r.brand)} · ${esc(r.id)}</small></td>
+    <td>${fa(r.price)}${r.old_price ? `<br><s class="muted small">${fa(r.old_price)}</s>` : ''}</td>
+    <td>${fa(r.stock || 0)}</td>
+    <td>${r.active ? 'بله' : 'خیر'}</td>
+    <td class="acts"><button type="button" data-edit="${esc(r.id)}">ویرایش</button> <button type="button" class="danger" data-del="${esc(r.id)}">حذف</button></td>
+  </tr>`;
+}
+
+async function uploadImage(id, kind, file) {
+  const ext = ((file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')) || 'jpg';
+  const path = `${id}/${kind}-${Date.now()}.${ext}`;
+  const { error } = await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type || 'image/jpeg' });
+  if (error) throw error;
+  return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+async function saveProduct(form) {
+  const f = new FormData(form);
+  const msg = $('#prodMsg');
+  const isNew = form.dataset.new === '1';
+  const id = isNew ? latin(String(f.get('id') || '').trim()).toLowerCase() : form.dataset.id;
+  const name = String(f.get('name') || '').trim();
+  const brand = String(f.get('brand') || '').trim();
+  const priceStr = latin(String(f.get('price') || '').trim());
+  const oldStr = latin(String(f.get('old_price') || '').trim());
+  const stockStr = latin(String(f.get('stock') || '').trim());
+  const sortStr = latin(String(f.get('sort') || '').trim()) || '0';
+  const imgFile = f.get('imgFile');
+  const bigFile = f.get('bigFile');
+  const hasImg = imgFile instanceof File && imgFile.size > 0;
+  const hasBig = bigFile instanceof File && bigFile.size > 0;
+  let err = '';
+  if (!/^[a-z0-9-]+$/.test(id)) err = 'شناسه فقط باید شامل حروف انگلیسی کوچک، عدد و خط تیره باشد.';
+  else if (!name || !brand) err = 'نام و برند را وارد کنید.';
+  else if (!/^\d+$/.test(priceStr)) err = 'قیمت را به عدد وارد کنید.';
+  else if (oldStr && !/^\d+$/.test(oldStr)) err = 'قیمت قبل از تخفیف باید عدد باشد.';
+  else if (!/^\d+$/.test(stockStr)) err = 'موجودی را به عدد وارد کنید.';
+  else if (isNew && !hasImg) err = 'تصویر کارت را انتخاب کنید.';
+  if (err) { msg.className = 'msg err'; msg.textContent = err; return; }
+
+  msg.className = 'msg'; msg.textContent = 'در حال ذخیره...';
+  try {
+    const row = {
+      name, brand,
+      price: Number(priceStr),
+      old_price: oldStr ? Number(oldStr) : null,
+      badge: String(f.get('badge') || '').trim() || null,
+      colors: String(f.get('colors') || '').split(/[,،]/).map((c) => c.trim()).filter(Boolean),
+      stock: Number(stockStr),
+      sort: Number(sortStr) || 0,
+      description: String(f.get('description') || '').trim() || null,
+      active: f.get('active') === 'on'
+    };
+    if (hasImg) row.img = await uploadImage(id, 'card', imgFile);
+    if (hasBig) row.big = await uploadImage(id, 'detail', bigFile);
+    let res;
+    if (isNew) {
+      if (!row.big) row.big = row.img;
+      res = await sb.from('products').insert({ id, ...row });
+    } else {
+      res = await sb.from('products').update(row).eq('id', id);
+    }
+    if (res.error) throw res.error;
+    adminEdit = null;
+    adminMsg = 'محصول ذخیره شد.';
+    loadProducts();
+    renderAdmin();
+  } catch (e) {
+    msg.className = 'msg err';
+    msg.textContent = 'ذخیره نشد: ' + (e.message || 'خطای ناشناخته');
+  }
+}
+
 async function renderAdmin() {
   const box = $('#acct');
   if (!box) return;
@@ -361,18 +469,20 @@ async function renderAdmin() {
   if ((await getRole()) !== 'admin') { box.innerHTML = '<p class="empty">شما دسترسی به پنل مدیریت ندارید.</p>'; return; }
   const { data: prods } = await sb.from('products').select('*').order('sort');
   const { data: orders } = await sb.from('orders').select('*').order('created_at', { ascending: false });
+  const flash = adminMsg;
+  adminMsg = '';
+  const editing = adminEdit && adminEdit !== 'new' ? (prods || []).find((p) => p.id === adminEdit) : null;
+  const formHtml = adminEdit === 'new' ? productForm(null) : editing ? productForm(editing) : '';
   box.innerHTML = `
     <h2>پنل مدیریت</h2>
+    <div class="buy"><button class="btn-light" type="button" id="newProductBtn">+ افزودن محصول جدید</button></div>
+    ${formHtml}
+    <p class="msg ok" id="admMsg">${esc(flash)}</p>
     <h3>محصولات</h3>
     <div class="tbl-wrap"><table class="tbl">
-      <tr><th>نام</th><th>قیمت (تومان)</th><th>فعال</th><th></th></tr>
-      ${(prods || []).map((p) => `<tr data-row="${esc(p.id)}">
-        <td>${esc(p.name)}</td>
-        <td><input type="number" min="0" data-field="price" value="${Number(p.price)}"></td>
-        <td><input type="checkbox" data-field="active"${p.active ? ' checked' : ''}></td>
-        <td><button data-save="${esc(p.id)}">ذخیره</button></td></tr>`).join('')}
+      <tr><th></th><th>محصول</th><th>قیمت</th><th>موجودی</th><th>فعال</th><th></th></tr>
+      ${(prods || []).map(productRow).join('')}
     </table></div>
-    <p class="msg" id="admMsg"></p>
     <h3>سفارش‌ها</h3>
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>تاریخ</th><th>مشتری</th><th>مبلغ</th><th>وضعیت</th></tr>
@@ -424,6 +534,8 @@ document.addEventListener('click', async (e) => {
   const add = t.closest('[data-add]');
   if (add) {
     const id = add.dataset.add;
+    const pr = byId(id);
+    if (!pr || (pr.stock !== undefined && (cart[id] || 0) >= pr.stock)) return;
     setCart(id, (cart[id] || 0) + 1);
     updateBadges();
     add.classList.add('added');
@@ -438,7 +550,13 @@ document.addEventListener('click', async (e) => {
     return;
   }
   const qty = t.closest('[data-qty]');
-  if (qty) { const id = qty.dataset.qty; setCart(id, (cart[id] || 0) + Number(qty.dataset.d)); route(); return; }
+  if (qty) {
+    const id = qty.dataset.qty;
+    const pr = byId(id);
+    const next = (cart[id] || 0) + Number(qty.dataset.d);
+    if (pr && pr.stock !== undefined && next > pr.stock) return;
+    setCart(id, next); route(); return;
+  }
   const rm = t.closest('[data-remove]');
   if (rm) { setCart(rm.dataset.remove, 0); route(); return; }
   if (t.closest('#menuBtn')) { document.body.classList.toggle('menu-open'); return; }
@@ -447,15 +565,18 @@ document.addEventListener('click', async (e) => {
   if (tab && tab.tagName === 'BUTTON' && tab.closest('.tabs')) { authMode = tab.dataset.mode; pendingSignup = null; renderAccount(); return; }
   if (t.closest('#cancelWait')) { pendingSignup = null; renderAccount(); return; }
   if (t.closest('#logoutBtn')) { await sb.auth.signOut(); return; }
-  const save_ = t.closest('[data-save]');
-  if (save_) {
-    const row = save_.closest('[data-row]');
-    const price = Number(row.querySelector('[data-field="price"]').value);
-    const active = row.querySelector('[data-field="active"]').checked;
-    const { error } = await sb.from('products').update({ price, active }).eq('id', save_.dataset.save);
-    const m = $('#admMsg');
-    m.className = 'msg ' + (error ? 'err' : 'ok');
-    m.textContent = error ? 'ذخیره نشد.' : 'تغییرات ذخیره شد.';
+  if (t.closest('#newProductBtn')) { adminEdit = 'new'; renderAdmin(); return; }
+  const ed = t.closest('[data-edit]');
+  if (ed) { adminEdit = ed.dataset.edit; renderAdmin(); return; }
+  if (t.closest('#cancelProduct')) { adminEdit = null; renderAdmin(); return; }
+  const del = t.closest('[data-del]');
+  if (del) {
+    if (!confirm('این محصول حذف شود؟ اگر فقط موقتاً نمی‌خواهید نمایش داده شود، بهتر است غیرفعالش کنید.')) return;
+    const { error } = await sb.from('products').delete().eq('id', del.dataset.del);
+    adminMsg = error ? 'حذف نشد: ' + error.message : 'محصول حذف شد.';
+    if (adminEdit === del.dataset.del) adminEdit = null;
+    loadProducts();
+    renderAdmin();
     return;
   }
   if (document.body.classList.contains('menu-open') && !t.closest('.sidebar')) document.body.classList.remove('menu-open');
@@ -478,6 +599,7 @@ document.addEventListener('submit', async (e) => {
     return;
   }
   if (e.target.id === 'checkoutForm') { e.preventDefault(); onCheckout(e.target); return; }
+  if (e.target.id === 'productForm') { e.preventDefault(); saveProduct(e.target); return; }
   if (e.target.id === 'authForm') {
     e.preventDefault();
     const f = new FormData(e.target);
