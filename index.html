@@ -15,10 +15,11 @@
 <div class="app">
   <aside class="sidebar">
     <a class="side-logo" href="#/"><img src="assets/vitora-mark.png" alt=""><img class="wm" src="assets/vitora-wordmark.png" alt="VITORA"></a>
-    <nav class="side-nav">
+    <nav class="side-nav" data-glider>
       <a href="#/" data-nav="home"><i data-icon="home"></i>خانه</a>
       <a href="#/shop" data-nav="shop"><i data-icon="grid"></i>فروشگاه</a>
-      <a href="#/shop" data-nav="categories"><i data-icon="layers"></i>دسته‌بندی‌ها</a>
+      <a href="#/discounts" data-nav="discounts"><i data-icon="percent"></i>تخفیف‌ها</a>
+      <a href="#/categories" data-nav="categories"><i data-icon="layers"></i>دسته‌بندی‌ها</a>
       <a href="#/favorites" data-nav="favorites"><i data-icon="heart"></i>علاقه‌مندی‌ها</a>
       <a href="#/cart" data-nav="cart"><i data-icon="cart"></i>سبد خرید <b class="badge-cart" hidden></b></a>
       <a href="#/profile" data-nav="profile"><i data-icon="user"></i>حساب کاربری</a>
@@ -29,7 +30,7 @@
     <header class="topbar">
       <button class="menu-btn" id="menuBtn" aria-label="منو"><i data-icon="menu"></i></button>
       <a class="mobile-logo" href="#/"><img src="assets/vitora-wordmark.png" alt="VITORA"></a>
-      <nav class="top-links"><a href="#/shop">کشف کنید</a><a href="#/shop">برندها</a><a href="#/shop">تخفیف‌ها</a><a href="#/">درباره ما</a></nav>
+      <nav class="top-links" data-glider><a href="#/shop">محصولات</a><a href="#/categories">برندها</a><a href="#/discounts">تخفیف‌ها</a><a href="#/about">درباره ما</a></nav>
       <form class="search" id="searchForm" role="search"><i data-icon="search"></i><input name="q" type="search" placeholder="جستجوی ساعت..." aria-label="جستجوی ساعت"></form>
       <div class="icons">
         <a class="ico-btn" href="#/favorites" aria-label="علاقه‌مندی‌ها"><i data-icon="heart"></i></a>
@@ -39,14 +40,14 @@
 
     <div id="view"></div>
 
-    <footer class="footer">
+    <footer class="footer" id="siteFooter">
       <img src="assets/vitora-tagline.png" alt="VITORA — Timeless Elegance">
       <p>© VITORA — تمام حقوق محفوظ است.</p>
     </footer>
   </main>
 </div>
 
-<nav class="bottom-nav" aria-label="منوی اصلی">
+<nav class="bottom-nav" aria-label="منوی اصلی" data-glider>
   <a href="#/" data-nav="home"><i data-icon="home"></i><span>خانه</span></a>
   <a href="#/shop" data-nav="shop"><i data-icon="grid"></i><span>فروشگاه</span></a>
   <a href="#/favorites" data-nav="favorites"><i data-icon="heart"></i><span>علاقه‌مندی</span></a>
