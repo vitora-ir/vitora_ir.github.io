@@ -295,7 +295,6 @@ function favorites() {
 
 // حساب کاربری: فرم ورود/ثبت‌نام یا اطلاعات حساب و سفارش‌ها
 let authMode = 'login';
-let pendingEmail = null; // ایمیلی که منتظر کد تأیید است
 function authForm() {
   return `<div class="auth-box">
     <div class="tabs">
@@ -312,23 +311,11 @@ function authForm() {
   </div>`;
 }
 
-function codeForm() {
-  return `<div class="auth-box">
-    <p class="muted small">کد ۶ رقمی به <b style="direction:ltr;display:inline-block">${esc(pendingEmail)}</b> فرستاده شد. کد را وارد کنید.</p>
-    <form id="otpForm" class="form" novalidate>
-      <label>کد تأیید<input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="direction:ltr;text-align:center;letter-spacing:6px"></label>
-      <button class="btn-light wide" type="submit">تأیید و ورود</button>
-      <p id="codeMsg" class="msg" role="alert"></p>
-    </form>
-    <button type="button" class="link center" id="resendBtn">ارسال دوباره کد</button>
-  </div>`;
-}
-
 async function renderAccount() {
   const box = $('#acct');
   if (!box) return;
   if (!sb) { box.innerHTML = '<p class="empty">سیستم حساب کاربری هنوز متصل نشده است.</p>'; return; }
-  if (!me) { box.innerHTML = `<h2>حساب کاربری</h2>${pendingEmail ? codeForm() : authForm()}`; return; }
+  if (!me) { box.innerHTML = `<h2>حساب کاربری</h2>${authForm()}`; return; }
   const role = await getRole();
   const { data: orders } = await sb.from('orders').select('*').order('created_at', { ascending: false });
   const list = (orders || []).map((o) => `
@@ -437,13 +424,7 @@ document.addEventListener('click', async (e) => {
   if (t.closest('#menuBtn')) { document.body.classList.toggle('menu-open'); return; }
   if (t.closest('#promoBtn')) { $('#promoMsg').textContent = 'کد تخفیف معتبر نیست.'; return; }
   const tab = t.closest('[data-mode]');
-  if (tab && tab.tagName === 'BUTTON' && tab.closest('.tabs')) { authMode = tab.dataset.mode; pendingEmail = null; renderAccount(); return; }
-  if (t.closest('#resendBtn')) {
-    const { error } = await sb.auth.resend({ type: 'signup', email: pendingEmail });
-    const m = $('#codeMsg');
-    if (m) { m.className = 'msg ' + (error ? 'err' : 'ok'); m.textContent = error ? 'ارسال دوباره انجام نشد. کمی بعد تلاش کنید.' : 'کد دوباره فرستاده شد.'; }
-    return;
-  }
+  if (tab && tab.tagName === 'BUTTON' && tab.closest('.tabs')) { authMode = tab.dataset.mode; renderAccount(); return; }
   if (t.closest('#logoutBtn')) { await sb.auth.signOut(); return; }
   const save_ = t.closest('[data-save]');
   if (save_) {
@@ -476,17 +457,6 @@ document.addEventListener('submit', async (e) => {
     return;
   }
   if (e.target.id === 'checkoutForm') { e.preventDefault(); onCheckout(e.target); return; }
-  if (e.target.id === 'otpForm') {
-    e.preventDefault();
-    const code = latin(String(new FormData(e.target).get('code') || '').trim());
-    const m = $('#codeMsg');
-    m.className = 'msg';
-    if (!/^\d{6}$/.test(code)) { m.className = 'msg err'; m.textContent = 'کد ۶ رقمی را وارد کنید.'; return; }
-    const { error } = await sb.auth.verifyOtp({ email: pendingEmail, token: code, type: 'signup' });
-    if (error) { m.className = 'msg err'; m.textContent = 'کد درست نیست یا منقضی شده است.'; return; }
-    pendingEmail = null;
-    return;
-  }
   if (e.target.id === 'authForm') {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -502,9 +472,8 @@ document.addEventListener('submit', async (e) => {
       const name = String(f.get('name') || '').trim();
       const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: name } } });
       if (error) { msg.className = 'msg err'; msg.textContent = 'ثبت‌نام انجام نشد: ' + error.message; return; }
-      if (data.session) { msg.className = 'msg ok'; msg.textContent = 'ثبت‌نام انجام شد.'; return; }
-      pendingEmail = email;
-      renderAccount();
+      msg.className = 'msg ok';
+      msg.textContent = data.session ? 'ثبت‌نام انجام شد.' : 'ثبت‌نام انجام شد. لینک تأیید را در ایمیل خود بررسی کنید.';
     }
   }
 });
