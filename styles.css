@@ -45,7 +45,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .dots{display:flex;gap:8px;margin-top:30px}
 .dots span{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.3)}
 .dots .on{background:#fff}
-.hero-watch{position:relative;z-index:2;width:44%;max-width:500px;filter:drop-shadow(0 30px 40px rgba(0,0,0,.6))}
+.hero-watch{display:none}
+.hero-bg{transform:scaleX(-1)}
 /* perks + quick */
 .perks{display:flex;justify-content:space-between;margin:-40px 40px 0;position:relative;z-index:3;background:rgba(20,20,22,.85);border:1px solid var(--line);border-radius:20px;padding:22px 30px;backdrop-filter:blur(14px)}
 .perks div{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
@@ -161,8 +162,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   .hero::before{background:linear-gradient(180deg,rgba(0,0,0,.2) 0%,rgba(0,0,0,.85) 80%)}
   .hero-text{max-width:none}
   .hero h1{font-size:50px}
-  .hero-watch{width:86%;align-self:center;margin:10px auto 0}
-  .hero-bg{object-position:70% 50%}
+  .hero-bg{transform:none;object-position:60% 40%}
   .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:14px 8px;margin-top:14px}
   .quick a{display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--mute);font-size:12px;text-align:center}
   .quick .ic{width:24px;height:24px;color:var(--txt)}

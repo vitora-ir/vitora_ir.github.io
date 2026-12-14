@@ -1,0 +1,7 @@
+name = "vitora-payment"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# مقادیر محیطی را در داشبورد Cloudflare یا با `wrangler secret put` تنظیم کنید؛ اینجا کلید نگذارید.
+# ALLOWED_ORIGINS = "https://<your-user>.github.io"
+# CALLBACK_URL = "https://<your-site>/#/checkout"

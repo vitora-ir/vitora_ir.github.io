@@ -15,3 +15,7 @@
 - درگاه پرداخت هنوز متصل نشده است. بعد از اتصال، `paymentEndpoint` را در `config.js` پر کنید.
 - قیمت‌ها نمونه‌اند و در `app.js` (آرایه‌ی PRODUCTS) تنظیم می‌شوند.
 - عکس‌های محصول از روی mockup بریده شده‌اند و برای کیفیت ۲K باید با عکس اصلی جایگزین شوند.
+
+## انتشار و بک‌اند
+- `.github/workflows/pages.yml`: انتشار خودکار روی GitHub Pages (بعد از فعال‌کردن Pages با منبع GitHub Actions).
+- `worker/`: بک‌اند پرداخت روی Cloudflare Workers (رایگان). راهنما در `worker/README.md`.
