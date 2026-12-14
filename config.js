@@ -1,5 +1,8 @@
 // تنظیمات عمومی فروشگاه.
-// paymentEndpoint: آدرس بک‌اند درگاه پرداخت ایرانی (مثلاً یک Cloudflare Worker رایگان).
-// تا زمانی که درگاه متصل نشده، خالی بماند؛ در این حالت فرم سفارش پیام مناسب نشان می‌دهد.
-// بک‌اند باید مبلغ سفارش را خودش از روی قیمت‌های سرور محاسبه کند و به مرورگر اعتماد نکند.
-window.VITORA_CONFIG = { paymentEndpoint: '' };
+// paymentEndpoint: آدرس بک‌اند درگاه پرداخت (Cloudflare Worker). تا وصل نشده، خالی بماند.
+// supabaseUrl و supabaseKey: کلید publishable است و عمداً عمومی است؛ امنیت با RLS در پایگاه داده تضمین می‌شود.
+window.VITORA_CONFIG = {
+  paymentEndpoint: '',
+  supabaseUrl: 'https://goerpzazqhivixfzoirm.supabase.co',
+  supabaseKey: 'sb_publishable_CoppBH5e6tu8KyTflepiow_7shZROJt'
+};

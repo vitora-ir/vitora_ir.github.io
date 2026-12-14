@@ -1,5 +1,4 @@
-// VITORA storefront: client-side views, cart, favorites, filters and checkout.
-// قیمت‌ها نمونه‌اند؛ قیمت‌های واقعی را در PRODUCTS تنظیم کنید.
+// VITORA storefront: views, cart, favorites, filters, auth (Supabase), account, admin and checkout.
 const ICONS = {
   home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -20,17 +19,19 @@ const ICONS = {
 };
 const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 
-const PRODUCTS = [
+// قیمت‌ها نمونه‌اند؛ وقتی Supabase متصل باشد، فهرست از جدول products خوانده می‌شود.
+let PRODUCTS = [
   { id: 'rolex-datejust-41', name: 'Rolex Datejust 41', brand: 'Rolex', price: 12500, old: 14800, badge: '۱۵٪-', img: 'assets/watch-rolex-card.jpg', big: 'assets/watch-rolex-detail.jpg', desc: 'یک کلاسیک بی‌زمان که زیبایی را با دقتی بی‌نظیر ترکیب می‌کند.' },
   { id: 'omega-speedmaster', name: 'Omega Speedmaster', brand: 'Omega', price: 11200, img: 'assets/watch-omega-card.jpg', big: 'assets/watch-omega-card.jpg', desc: 'کرونوگراف با طراحی اسپورت و خوانایی عالی.' },
   { id: 'cartier-santos', name: 'Cartier Santos', brand: 'Cartier', price: 9800, img: 'assets/watch-cartier-card.jpg', big: 'assets/watch-cartier-card.jpg', desc: 'بدنه‌ی مربعی شاخص با ظاهری شیک و خاص.' },
   { id: 'seiko-prospex', name: 'Seiko Prospex', brand: 'Seiko', price: 1200, img: 'assets/watch-seiko-card.jpg', big: 'assets/watch-seiko-card.jpg', desc: 'ساعت غواصی مقاوم با صفحه‌ی آبی و خوانایی بالا.' }
 ];
-const MAX_PRICE = Math.max(...PRODUCTS.map(p => p.price));
+let MAX_PRICE = Math.max(...PRODUCTS.map((p) => p.price));
 
 const $ = (s) => document.querySelector(s);
 const fa = (n) => Number(n).toLocaleString('fa-IR');
 const latin = (s) => s.replace(/[۰-۹]/g, (d) => '0123456789'.charAt('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g, (d) => '0123456789'.charAt('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } };
 
@@ -44,13 +45,41 @@ const setCart = (id, qty) => { if (qty <= 0) delete cart[id]; else cart[id] = qt
 const toggleFav = (id) => { favs = favs.includes(id) ? favs.filter((x) => x !== id) : [...favs, id]; save('vitora-fav', favs); };
 const currentName = () => location.hash.replace(/^#\/?/, '').split(/[\/?]/)[0] || 'home';
 
+// ---------- Supabase ----------
+const CFG = window.VITORA_CONFIG || {};
+let sb = null;
+let me = null; // کاربر واردشده (یا null)
+if (CFG.supabaseUrl && CFG.supabaseKey && window.supabase) {
+  sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
+}
+
+async function loadProducts() {
+  if (!sb) return;
+  const { data, error } = await sb.from('products').select('*').eq('active', true).order('sort');
+  if (error || !data || !data.length) return;
+  PRODUCTS = data.map((r) => ({
+    id: r.id, name: r.name, brand: r.brand, price: Number(r.price),
+    old: r.old_price ? Number(r.old_price) : undefined,
+    badge: r.badge || undefined, img: r.img, big: r.big || r.img, desc: r.description || ''
+  }));
+  MAX_PRICE = Math.max(...PRODUCTS.map((p) => p.price));
+  if (shopF.max > MAX_PRICE || !shopF.max) shopF.max = MAX_PRICE;
+}
+
+async function getRole() {
+  if (!sb || !me) return 'customer';
+  const { data } = await sb.from('profiles').select('role').eq('id', me.id).single();
+  return data ? data.role : 'customer';
+}
+
+// ---------- views ----------
 function card(p) {
   const on = favs.includes(p.id);
   return `<article class="card">
-    ${p.badge ? `<span class="badge">${p.badge}</span>` : ''}
+    ${p.badge ? `<span class="badge">${esc(p.badge)}</span>` : ''}
     <button class="fav${on ? ' on' : ''}" data-fav="${p.id}" aria-label="علاقه‌مندی">${ic('heart')}</button>
-    <a href="#/product/${p.id}"><img src="${p.img}" alt="${p.name}" loading="lazy"></a>
-    <div class="meta"><h3>${p.name}</h3><p class="price"><b>${fa(p.price)}</b> <small>تومان</small>${p.old ? ` <s>${fa(p.old)}</s>` : ''}</p></div>
+    <a href="#/product/${p.id}"><img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy"></a>
+    <div class="meta"><h3>${esc(p.name)}</h3><p class="price"><b>${fa(p.price)}</b> <small>تومان</small>${p.old ? ` <s>${fa(p.old)}</s>` : ''}</p></div>
     <button class="add" data-add="${p.id}" aria-label="افزودن به سبد">${ic('cart')}</button>
   </article>`;
 }
@@ -99,7 +128,7 @@ function shop(q) {
       <p class="f-label">حداکثر قیمت: <span id="pval">${fa(shopF.max)}</span> تومان</p>
       <input type="range" id="pmax" min="0" max="${MAX_PRICE}" step="100" value="${shopF.max}">
       <p class="f-label">برند</p>
-      ${brands.map((b) => `<label class="chk"><input type="checkbox" data-brand="${b}"${shopF.brands.includes(b) ? ' checked' : ''}> ${b}</label>`).join('')}
+      ${brands.map((b) => `<label class="chk"><input type="checkbox" data-brand="${esc(b)}"${shopF.brands.includes(b) ? ' checked' : ''}> ${esc(b)}</label>`).join('')}
     </aside>
     <div class="shop-main">
       <div class="sec-head">
@@ -141,13 +170,13 @@ function product(id) {
   if (!p) return `<section class="empty-box"><h2>این ساعت پیدا نشد</h2><a class="btn-light" href="#/shop">بازگشت به فروشگاه</a></section>`;
   const on = favs.includes(p.id);
   return `<section class="pdp">
-    <nav class="crumbs"><a href="#/">خانه</a> / <a href="#/shop">${p.brand}</a> / <span>${p.name}</span></nav>
+    <nav class="crumbs"><a href="#/">خانه</a> / <a href="#/shop">${esc(p.brand)}</a> / <span>${esc(p.name)}</span></nav>
     <div class="pdp-grid">
-      <div class="pdp-img"><img src="${p.big}" alt="${p.name}"></div>
+      <div class="pdp-img"><img src="${esc(p.big)}" alt="${esc(p.name)}"></div>
       <div class="pdp-info">
-        <h1>${p.name}</h1>
-        <p class="muted">${p.desc}</p>
-        <p class="pdp-price"><b>${fa(p.price)}</b> تومان${p.old ? ` <s>${fa(p.old)}</s><span class="badge inline">${p.badge}</span>` : ''}</p>
+        <h1>${esc(p.name)}</h1>
+        <p class="muted">${esc(p.desc)}</p>
+        <p class="pdp-price"><b>${fa(p.price)}</b> تومان${p.old ? ` <s>${fa(p.old)}</s><span class="badge inline">${esc(p.badge)}</span>` : ''}</p>
         <div class="buy">
           <button class="btn-light" data-add="${p.id}">${ic('cart')} افزودن به سبد</button>
           <button class="fav-big${on ? ' on' : ''}" data-fav="${p.id}" aria-label="علاقه‌مندی">${ic('heart')}</button>
@@ -170,8 +199,8 @@ function cartView() {
     <div class="cart-grid">
       <div class="lines">${lines.map((l) => `
         <div class="line">
-          <img src="${l.p.img}" alt="">
-          <div class="l-info"><b>${l.p.name}</b><small class="muted">${l.p.brand}</small></div>
+          <img src="${esc(l.p.img)}" alt="">
+          <div class="l-info"><b>${esc(l.p.name)}</b><small class="muted">${esc(l.p.brand)}</small></div>
           <span class="l-price">${fa(l.p.price * l.qty)} تومان</span>
           <div class="qty"><button data-qty="${l.p.id}" data-d="1" aria-label="افزایش">${ic('plus')}</button><span>${fa(l.qty)}</span><button data-qty="${l.p.id}" data-d="-1" aria-label="کاهش">${ic('minus')}</button></div>
           <button class="del" data-remove="${l.p.id}" aria-label="حذف">${ic('trash')}</button>
@@ -193,6 +222,9 @@ function cartView() {
 function checkout() {
   const lines = cartLines();
   if (!lines.length) return cartView();
+  if (sb && !me) {
+    return `<section class="empty-box"><h2>برای ثبت سفارش وارد شوید</h2><p>سفارش‌های شما در حساب کاربری‌تان ذخیره می‌شود.</p><a class="btn-light" href="#/profile">ورود یا ثبت‌نام</a></section>`;
+  }
   return `<section class="checkout">
     <h2>تکمیل سفارش</h2>
     <div class="cart-grid">
@@ -205,7 +237,7 @@ function checkout() {
         <button class="btn-light wide" type="submit">پرداخت امن</button>
       </form>
       <aside class="summary">
-        <p class="small muted">${lines.map((l) => `${l.p.name} × ${fa(l.qty)}`).join('<br>')}</p>
+        <p class="small muted">${lines.map((l) => `${esc(l.p.name)} × ${fa(l.qty)}`).join('<br>')}</p>
         <div class="row total"><span>مبلغ قابل پرداخت</span><b>${fa(cartTotal())} تومان</b></div>
         <a class="link center" href="#/cart">ویرایش سبد خرید</a>
       </aside>
@@ -213,7 +245,7 @@ function checkout() {
   </section>`;
 }
 
-function onCheckout(form) {
+async function onCheckout(form) {
   const f = Object.fromEntries(new FormData(form));
   const name = f.name.trim();
   const phone = latin(f.phone.trim());
@@ -224,13 +256,23 @@ function onCheckout(form) {
   else if (!/^09\d{9}$/.test(phone)) err = 'شماره موبایل معتبر نیست (مثال: 09123456789).';
   else if (!address) err = 'نشانی را وارد کنید.';
   else if (!/^\d{10}$/.test(postal)) err = 'کد پستی باید ده‌رقمی باشد.';
-  $('#formMsg').textContent = err;
+  const msg = $('#formMsg');
+  msg.textContent = err;
   if (err) return;
-  startPayment({ customer: { name, phone, address, postal }, items: cartLines().map((l) => ({ id: l.p.id, qty: l.qty })) });
+  const customer = { name, phone, address, postal };
+  const items = cartLines().map((l) => ({ id: l.p.id, name: l.p.name, qty: l.qty, price: l.p.price }));
+  let orderId = null;
+  if (sb && me) {
+    // ثبت سفارش در پایگاه داده با user_id کاربر واردشده (RLS فقط اجازه‌ی ثبت برای خود کاربر را می‌دهد)
+    const { data, error } = await sb.from('orders').insert({ user_id: me.id, customer, items, total: cartTotal() }).select('id').single();
+    if (error) { msg.textContent = 'ثبت سفارش انجام نشد. دوباره تلاش کنید.'; return; }
+    orderId = data.id;
+  }
+  startPayment({ orderId, customer, items: items.map((i) => ({ id: i.id, qty: i.qty })) });
 }
 
 function startPayment(order) {
-  const endpoint = (window.VITORA_CONFIG || {}).paymentEndpoint;
+  const endpoint = CFG.paymentEndpoint;
   const msg = $('#formMsg');
   if (!endpoint) {
     msg.textContent = 'درگاه پرداخت هنوز متصل نشده است. پس از اتصال، این بخش فعال می‌شود.';
@@ -251,10 +293,79 @@ function favorites() {
   </section>`;
 }
 
-function profile() {
-  return `<section class="empty-box"><h2>حساب کاربری</h2><p>ورود و ثبت‌نام به‌زودی فعال می‌شود. تا آن زمان می‌توانید بدون ورود خرید کنید.</p><a class="btn-light" href="#/cart">سبد خرید</a></section>`;
+// حساب کاربری: فرم ورود/ثبت‌نام یا اطلاعات حساب و سفارش‌ها
+let authMode = 'login';
+function authForm() {
+  return `<div class="auth-box">
+    <div class="tabs">
+      <button type="button" data-mode="login" class="${authMode === 'login' ? 'on' : ''}">ورود</button>
+      <button type="button" data-mode="signup" class="${authMode === 'signup' ? 'on' : ''}">ثبت‌نام</button>
+    </div>
+    <form id="authForm" class="form" data-mode="${authMode}" novalidate>
+      ${authMode === 'signup' ? '<label>نام و نام خانوادگی<input name="name" autocomplete="name"></label>' : ''}
+      <label>ایمیل<input name="email" type="email" required autocomplete="email" style="direction:ltr;text-align:left"></label>
+      <label>رمز عبور (حداقل ۶ کاراکتر)<input name="password" type="password" required minlength="6" autocomplete="${authMode === 'login' ? 'current-password' : 'new-password'}" style="direction:ltr;text-align:left"></label>
+      <button class="btn-light wide" type="submit">${authMode === 'login' ? 'ورود' : 'ثبت‌نام'}</button>
+      <p id="authMsg" class="msg" role="alert"></p>
+    </form>
+  </div>`;
 }
 
+async function renderAccount() {
+  const box = $('#acct');
+  if (!box) return;
+  if (!sb) { box.innerHTML = '<p class="empty">سیستم حساب کاربری هنوز متصل نشده است.</p>'; return; }
+  if (!me) { box.innerHTML = `<h2>حساب کاربری</h2>${authForm()}`; return; }
+  const role = await getRole();
+  const { data: orders } = await sb.from('orders').select('*').order('created_at', { ascending: false });
+  const list = (orders || []).map((o) => `
+    <tr><td>${esc(new Date(o.created_at).toLocaleDateString('fa-IR'))}</td><td>${fa(o.total)} تومان</td><td>${esc(statusLabel(o.status))}</td></tr>`).join('');
+  box.innerHTML = `
+    <h2>حساب کاربری</h2>
+    <p class="muted">${esc(me.email)}</p>
+    <div class="buy">
+      ${role === 'admin' ? '<a class="btn-light" href="#/admin">پنل مدیریت</a>' : ''}
+      <button class="btn-dark" id="logoutBtn">خروج از حساب</button>
+    </div>
+    <h3>سفارش‌های من</h3>
+    ${list ? `<div class="tbl-wrap"><table class="tbl"><tr><th>تاریخ</th><th>مبلغ</th><th>وضعیت</th></tr>${list}</table></div>` : '<p class="muted">هنوز سفارشی ثبت نشده است.</p>'}`;
+}
+
+const STATUSES = { pending: 'در انتظار پرداخت', paid: 'پرداخت‌شده', shipped: 'ارسال‌شده', cancelled: 'لغوشده' };
+const statusLabel = (s) => STATUSES[s] || s;
+
+async function renderAdmin() {
+  const box = $('#acct');
+  if (!box) return;
+  if (!sb || !me) { box.innerHTML = '<p class="empty">برای ورود به پنل مدیریت، وارد حساب کاربری شوید.</p>'; return; }
+  if ((await getRole()) !== 'admin') { box.innerHTML = '<p class="empty">شما دسترسی به پنل مدیریت ندارید.</p>'; return; }
+  const { data: prods } = await sb.from('products').select('*').order('sort');
+  const { data: orders } = await sb.from('orders').select('*').order('created_at', { ascending: false });
+  box.innerHTML = `
+    <h2>پنل مدیریت</h2>
+    <h3>محصولات</h3>
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>نام</th><th>قیمت (تومان)</th><th>فعال</th><th></th></tr>
+      ${(prods || []).map((p) => `<tr data-row="${esc(p.id)}">
+        <td>${esc(p.name)}</td>
+        <td><input type="number" min="0" data-field="price" value="${Number(p.price)}"></td>
+        <td><input type="checkbox" data-field="active"${p.active ? ' checked' : ''}></td>
+        <td><button data-save="${esc(p.id)}">ذخیره</button></td></tr>`).join('')}
+    </table></div>
+    <p class="msg" id="admMsg"></p>
+    <h3>سفارش‌ها</h3>
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>تاریخ</th><th>مشتری</th><th>مبلغ</th><th>وضعیت</th></tr>
+      ${(orders || []).map((o) => `<tr>
+        <td>${esc(new Date(o.created_at).toLocaleDateString('fa-IR'))}</td>
+        <td>${esc(o.customer?.name)}<br><small class="muted">${esc(o.customer?.phone)}</small></td>
+        <td>${fa(o.total)}</td>
+        <td><select data-order="${esc(o.id)}">${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}"${o.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
+      </tr>`).join('')}
+    </table></div>`;
+}
+
+const VIEWS = { shop, product, cart: cartView, checkout, favorites };
 function route() {
   const [path, qs = ''] = location.hash.replace(/^#\/?/, '').split('?');
   const [name, arg] = path.split('/');
@@ -265,17 +376,14 @@ function route() {
   else if (name === 'cart') html = cartView();
   else if (name === 'checkout') html = checkout();
   else if (name === 'favorites') html = favorites();
-  else if (name === 'profile') html = profile();
+  else if (name === 'profile' || name === 'admin') html = '<section class="acct" id="acct"><p class="muted">در حال بارگذاری...</p></section>';
   else html = home();
   $('#view').innerHTML = html;
   const active = name || 'home';
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === active));
   if (name === 'shop') bindShop();
-  if (name === 'checkout') { const f = $('#checkoutForm'); if (f) f.addEventListener('submit', (e) => { e.preventDefault(); onCheckout(f); }); }
-  if (name === 'cart') {
-    const promo = $('#promoBtn');
-    if (promo) promo.addEventListener('click', () => { $('#promoMsg').textContent = 'کد تخفیف معتبر نیست.'; });
-  }
+  if (name === 'profile') renderAccount();
+  if (name === 'admin') renderAdmin();
   updateBadges();
   document.body.classList.remove('menu-open');
   window.scrollTo(0, 0);
@@ -290,8 +398,8 @@ function fillIcons() {
   document.querySelectorAll('[data-icon]').forEach((el) => { el.innerHTML = ic(el.dataset.icon); });
 }
 
-// Events (delegated)
-document.addEventListener('click', (e) => {
+// ---------- events ----------
+document.addEventListener('click', async (e) => {
   const t = e.target;
   const add = t.closest('[data-add]');
   if (add) {
@@ -314,16 +422,71 @@ document.addEventListener('click', (e) => {
   const rm = t.closest('[data-remove]');
   if (rm) { setCart(rm.dataset.remove, 0); route(); return; }
   if (t.closest('#menuBtn')) { document.body.classList.toggle('menu-open'); return; }
+  if (t.closest('#promoBtn')) { $('#promoMsg').textContent = 'کد تخفیف معتبر نیست.'; return; }
+  const tab = t.closest('[data-mode]');
+  if (tab && tab.tagName === 'BUTTON' && tab.closest('.tabs')) { authMode = tab.dataset.mode; renderAccount(); return; }
+  if (t.closest('#logoutBtn')) { await sb.auth.signOut(); return; }
+  const save_ = t.closest('[data-save]');
+  if (save_) {
+    const row = save_.closest('[data-row]');
+    const price = Number(row.querySelector('[data-field="price"]').value);
+    const active = row.querySelector('[data-field="active"]').checked;
+    const { error } = await sb.from('products').update({ price, active }).eq('id', save_.dataset.save);
+    const m = $('#admMsg');
+    m.className = 'msg ' + (error ? 'err' : 'ok');
+    m.textContent = error ? 'ذخیره نشد.' : 'تغییرات ذخیره شد.';
+    return;
+  }
   if (document.body.classList.contains('menu-open') && !t.closest('.sidebar')) document.body.classList.remove('menu-open');
 });
-document.addEventListener('submit', (e) => {
+
+document.addEventListener('change', async (e) => {
+  const sel = e.target.closest('[data-order]');
+  if (sel) {
+    const { error } = await sb.from('orders').update({ status: sel.value }).eq('id', sel.dataset.order);
+    const m = $('#admMsg');
+    if (m) { m.className = 'msg ' + (error ? 'err' : 'ok'); m.textContent = error ? 'وضعیت ذخیره نشد.' : 'وضعیت سفارش به‌روز شد.'; }
+  }
+});
+
+document.addEventListener('submit', async (e) => {
   if (e.target.id === 'searchForm') {
     e.preventDefault();
     const q = new FormData(e.target).get('q').trim();
     location.hash = '#/shop?q=' + encodeURIComponent(q);
+    return;
+  }
+  if (e.target.id === 'checkoutForm') { e.preventDefault(); onCheckout(e.target); return; }
+  if (e.target.id === 'authForm') {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const email = String(f.get('email') || '').trim();
+    const password = String(f.get('password') || '');
+    const msg = $('#authMsg');
+    msg.className = 'msg';
+    if (!email || password.length < 6) { msg.className = 'msg err'; msg.textContent = 'ایمیل و رمز (حداقل ۶ کاراکتر) را وارد کنید.'; return; }
+    if (e.target.dataset.mode === 'login') {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) { msg.className = 'msg err'; msg.textContent = 'ایمیل یا رمز عبور درست نیست.'; }
+    } else {
+      const name = String(f.get('name') || '').trim();
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: name } } });
+      if (error) { msg.className = 'msg err'; msg.textContent = 'ثبت‌نام انجام نشد: ' + error.message; return; }
+      msg.className = 'msg ok';
+      msg.textContent = data.session ? 'ثبت‌نام انجام شد.' : 'ثبت‌نام انجام شد. لینک تأیید را در ایمیل خود بررسی کنید.';
+    }
   }
 });
 
+// ---------- boot ----------
 fillIcons();
 window.addEventListener('hashchange', route);
+updateBadges();
 route();
+if (sb) {
+  sb.auth.onAuthStateChange((_event, session) => {
+    me = session ? session.user : null;
+    if (currentName() === 'profile' || currentName() === 'admin' || currentName() === 'checkout') route();
+  });
+  loadProducts().then(() => route());
+}
