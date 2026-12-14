@@ -295,6 +295,7 @@ function favorites() {
 
 // حساب کاربری: فرم ورود/ثبت‌نام یا اطلاعات حساب و سفارش‌ها
 let authMode = 'login';
+let pendingSignup = null; // { email, password, started }: فقط در حافظه‌ی همین صفحه، تا تأیید ایمیل
 function authForm() {
   return `<div class="auth-box">
     <div class="tabs">
@@ -311,11 +312,30 @@ function authForm() {
   </div>`;
 }
 
+function waitView() {
+  return `<div class="waiting">
+    <img class="loader-logo" src="assets/vitora-mark.png" alt="در حال بارگذاری">
+    <h2>در انتظار تأیید ایمیل</h2>
+    <p class="muted">لینک تأیید را در ایمیل <b style="direction:ltr;display:inline-block">${esc(pendingSignup.email)}</b> باز کنید. بعد از تأیید، ورود به‌صورت خودکار انجام می‌شود.</p>
+    <button type="button" class="link center" id="cancelWait">انصراف</button>
+  </div>`;
+}
+
+// تا وقتی ایمیل تأیید نشده، هر ۱۲ ثانیه تلاش می‌کند وارد شود (حداکثر ۱۵ دقیقه)
+async function pollSignup(p = pendingSignup) {
+  if (!p || pendingSignup !== p || me) return;
+  if (Date.now() - p.started > 15 * 60 * 1000) { pendingSignup = null; renderAccount(); return; }
+  const { error } = await sb.auth.signInWithPassword({ email: p.email, password: p.password });
+  if (pendingSignup !== p) return;
+  if (!error) { pendingSignup = null; return; }
+  setTimeout(() => pollSignup(p), 12000);
+}
+
 async function renderAccount() {
   const box = $('#acct');
   if (!box) return;
   if (!sb) { box.innerHTML = '<p class="empty">سیستم حساب کاربری هنوز متصل نشده است.</p>'; return; }
-  if (!me) { box.innerHTML = `<h2>حساب کاربری</h2>${authForm()}`; return; }
+  if (!me) { box.innerHTML = pendingSignup ? waitView() : `<h2>حساب کاربری</h2>${authForm()}`; return; }
   const role = await getRole();
   const { data: orders } = await sb.from('orders').select('*').order('created_at', { ascending: false });
   const list = (orders || []).map((o) => `
@@ -424,7 +444,8 @@ document.addEventListener('click', async (e) => {
   if (t.closest('#menuBtn')) { document.body.classList.toggle('menu-open'); return; }
   if (t.closest('#promoBtn')) { $('#promoMsg').textContent = 'کد تخفیف معتبر نیست.'; return; }
   const tab = t.closest('[data-mode]');
-  if (tab && tab.tagName === 'BUTTON' && tab.closest('.tabs')) { authMode = tab.dataset.mode; renderAccount(); return; }
+  if (tab && tab.tagName === 'BUTTON' && tab.closest('.tabs')) { authMode = tab.dataset.mode; pendingSignup = null; renderAccount(); return; }
+  if (t.closest('#cancelWait')) { pendingSignup = null; renderAccount(); return; }
   if (t.closest('#logoutBtn')) { await sb.auth.signOut(); return; }
   const save_ = t.closest('[data-save]');
   if (save_) {
@@ -472,8 +493,10 @@ document.addEventListener('submit', async (e) => {
       const name = String(f.get('name') || '').trim();
       const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: name } } });
       if (error) { msg.className = 'msg err'; msg.textContent = 'ثبت‌نام انجام نشد: ' + error.message; return; }
-      msg.className = 'msg ok';
-      msg.textContent = data.session ? 'ثبت‌نام انجام شد.' : 'ثبت‌نام انجام شد. لینک تأیید را در ایمیل خود بررسی کنید.';
+      if (data.session) { msg.className = 'msg ok'; msg.textContent = 'ثبت‌نام انجام شد.'; return; }
+      pendingSignup = { email, password, started: Date.now() };
+      renderAccount();
+      setTimeout(pollSignup, 12000);
     }
   }
 });
@@ -486,6 +509,7 @@ route();
 if (sb) {
   sb.auth.onAuthStateChange((_event, session) => {
     me = session ? session.user : null;
+    if (me) pendingSignup = null;
     if (currentName() === 'profile' || currentName() === 'admin' || currentName() === 'checkout') route();
   });
   loadProducts().then(() => route());

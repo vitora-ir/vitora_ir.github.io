@@ -209,3 +209,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .msg{min-height:1.3em;font-size:14px;margin-top:10px}
 .msg.ok{color:#86efac}
 .msg.err{color:#fca5a5}
+
+/* صفحه‌ی انتظار برای تأیید ایمیل */
+.waiting{text-align:center;padding:24px 0}
+.loader-logo{width:96px;height:96px;object-fit:contain;animation:vit-spin 2.4s linear infinite}
+@keyframes vit-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.loader-logo{animation-duration:6s}}
